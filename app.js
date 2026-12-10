@@ -11,7 +11,7 @@
 
   function blank() {
     return { completed: {}, reviews: {}, notes: {}, quiz: {}, miniDone: {},
-      ex: {}, xp: 0, streak: { last: null, count: 0 }, treino: {}, warm: null, best: 0 };
+      ex: {}, xp: 0, streak: { last: null, count: 0 }, treino: {}, warm: null, best: 0, fer: null };
   }
   function ensure(s) {
     var b = blank();
@@ -101,6 +101,8 @@
     html += '<button class="nav-item" data-go="home">🏠 Início e progresso</button>';
     html += '<button class="nav-item" data-go="aquecimento">🔥 Aquecimento de hoje <span class="badge">' + (state.warm === todayStr() ? "feito ✓" : "5 min") + '</span></button>';
     html += '<button class="nav-item" data-go="relampago">⚡ Desafio relâmpago</button>';
+    html += '<button class="nav-item" data-go="ferramenta">🧭 Qual ferramenta?</button>';
+    html += '<button class="nav-item" data-go="mapa">🗺️ Mapa de ferramentas</button>';
     html += '<button class="nav-item" data-go="revisao">🔁 Revisão espaçada <span class="badge">' + dueList().length + ' para hoje</span></button>';
     html += '<button class="nav-item" data-go="flash">🃏 Flashcards</button>';
     html += '<button class="nav-item" data-go="caderno">📓 Caderno de erros</button>';
@@ -151,6 +153,8 @@
     var parts = h.split("/");
     if (parts[0] === "aquecimento") return renderAquecimento();
     if (parts[0] === "relampago") return renderRelampago();
+    if (parts[0] === "ferramenta") return renderFerramenta();
+    if (parts[0] === "mapa") return renderMapa();
     if (parts[0] === "licao") return renderLesson(parts[1]);
     if (parts[0] === "semana") return renderWeek(parseInt(parts[1], 10));
     if (parts[0] === "revisao") return renderRevisao();
@@ -187,6 +191,8 @@
         + '<button data-go="licao/' + (next ? next.id : "1.1") + '"><b>▶ Continuar</b>' + (next ? esc(next.titulo) : "Começar") + '</button>'
         + '<button data-go="aquecimento"><b>🔥 Aquecimento</b>' + (state.warm === todayStr() ? "Feito hoje ✓ (dá para repetir)" : "5 minutos de repetição") + '</button>'
         + '<button data-go="relampago"><b>⚡ Relâmpago</b>60 segundos • recorde: ' + state.best + '</button>'
+        + '<button data-go="ferramenta"><b>🧭 Qual ferramenta?</b>Aprender a decidir qual código usar</button>'
+        + '<button data-go="mapa"><b>🗺️ Mapa de ferramentas</b>Situação → código</button>'
         + '<button data-go="flash"><b>🃏 Flashcards</b>Revisar rápido</button>'
         + '<button data-go="caderno"><b>📓 Caderno de erros</b>Ver minhas anotações</button></div>';
     }
@@ -250,6 +256,7 @@
     if (P) {
       html += '<div class="card"><h2>⚡ Em 30 segundos</h2><p>' + esc(P.resumo) + "</p></div>";
       html += '<div class="card" id="treinoCard"><h2>🎮 Treino <span class="muted small">' + P.ex.length + " exercícios • uns 10 minutos</span></h2><div id=\"treinoHost\"></div></div>";
+      html += '<p class="muted small">🧭 Não sabe qual código usar? <button class="btn secondary mini" data-go="mapa">Abrir o Mapa de ferramentas</button></p>';
     }
     html += '<details class="card"' + (P ? "" : " open") + '><summary class="sum"><b>📖 Explicação completa' + (P ? " (opcional — abra se travar)" : "") + "</b></summary>";
     (l.blocos || []).forEach(function (b) {
@@ -541,6 +548,10 @@
       var p = trainOf(l); if (!p) return;
       p.ex.forEach(function (ex, i) { out.push({ id: exId(l.id, i), lesson: l, ex: ex }); });
     });
+    if (typeof PENSAR !== "undefined") {
+      var pl = { id: "pensar", titulo: "Qual ferramenta?" };
+      PENSAR.forEach(function (ex, i) { out.push({ id: "P" + i, lesson: pl, ex: ex }); });
+    }
     return out;
   }
   function xpCard() {
@@ -677,6 +688,28 @@
         });
         if (empty) return api.note("Escolha uma opção em todos os espaços.");
         if (allOk) { lockAll(api.body); api.right(); } else api.wrong("✗ Algum espaço está errado (em vermelho). Troque e confira de novo.", reveal);
+      });
+    },
+
+    casar: function (ex, api) {
+      var html = '<div class="casar">';
+      ex.passos.forEach(function (ps, i) {
+        html += '<div class="casar-row"><span class="casar-n">' + (i + 1) + '</span><span class="casar-t">' + esc(ps.txt) + "</span>"
+          + '<select class="blank" aria-label="Ferramenta do passo ' + (i + 1) + '"><option value="">Escolher…</option>'
+          + ex.op.map(function (o, j) { return '<option value="' + j + '">' + esc(o) + "</option>"; }).join("") + "</select></div>";
+      });
+      api.body.innerHTML = html + "</div>";
+      var sels = api.body.querySelectorAll("select");
+      function reveal() { sels.forEach(function (s, i) { s.value = String(ex.passos[i].certa); s.className = "blank good"; s.disabled = true; }); }
+      addBtn(api.act, "Conferir", "", function () {
+        var allOk = true, empty = false;
+        sels.forEach(function (s, i) {
+          s.className = "blank";
+          if (s.value === "") { empty = true; return; }
+          if (+s.value === ex.passos[i].certa) s.className = "blank good"; else { s.className = "blank bad"; allOk = false; }
+        });
+        if (empty) return api.note("Escolha uma ferramenta para cada passo.");
+        if (allOk) { lockAll(api.body); api.right(); } else api.wrong("✗ Algum passo está com a ferramenta errada (em vermelho). Troque e confira de novo.", reveal);
       });
     },
 
@@ -851,6 +884,69 @@
       addBtn($("wBtns"), "Voltar ao início", "secondary", function () { go("home"); });
     } });
     window.scrollTo(0, 0);
+  }
+
+  // ---- Qual ferramenta? (como decidir qual código usar) ----
+  function pensarItems(n) {
+    var today = todayStr();
+    var all = allExercises().filter(function (x) { return x.lesson.id === "pensar"; });
+    var due = all.filter(function (x) { return state.ex[x.id] && state.ex[x.id].due <= today; });
+    due.sort(function (a, b) { return state.ex[a.id].box - state.ex[b.id].box; });
+    var picked = due.slice(0, Math.floor(n / 2));
+    var unseen = shuffle(all.filter(function (x) { return !state.ex[x.id] && picked.indexOf(x) === -1; }));
+    picked = picked.concat(unseen.slice(0, n - picked.length));
+    if (picked.length < n) {
+      var rest = shuffle(all.filter(function (x) { return picked.indexOf(x) === -1; }));
+      picked = picked.concat(rest.slice(0, n - picked.length));
+    }
+    return shuffle(picked);
+  }
+  function metodoCard() {
+    if (typeof MAPA === "undefined") return "";
+    var m = MAPA.metodo;
+    return '<div class="card"><h2>' + esc(m.titulo) + '</h2><ol class="steps">'
+      + m.passos.map(function (p) { return "<li>" + esc(p) + "</li>"; }).join("") + "</ol></div>";
+  }
+  function renderFerramenta() {
+    var c = $("content");
+    c.innerHTML = '<h1>🧭 Qual ferramenta?</h1>'
+      + '<p class="muted">O treino que ninguém dá: olhar um problema, quebrar em passos e decidir <b>qual código usar</b>, <b>quando</b> e <b>onde</b>. 8 exercícios por rodada.</p>'
+      + metodoCard()
+      + '<div class="card"><div id="ferHost"></div></div>'
+      + '<div class="btnrow"><button class="btn secondary" data-go="mapa">🗺️ Abrir o Mapa de ferramentas</button></div>';
+    bindGo(c);
+    var host = $("ferHost");
+    runSession(host, pensarItems(8), { onFinish: function (r) {
+      var bonus = state.fer === todayStr() ? 0 : 15;
+      state.xp += bonus; state.fer = todayStr(); state.treino["pensar"] = { date: todayStr(), score: r.firsts, total: r.total };
+      touchStreak(); save(); renderSidebar();
+      host.innerHTML = summaryHtml(r, bonus, "🧭 Rodada completa!") + '<div class="btnrow" id="ferBtns"></div>';
+      addBtn($("ferBtns"), "Mais 8", "", function () { renderFerramenta(); });
+      addBtn($("ferBtns"), "Mapa de ferramentas", "secondary", function () { go("mapa"); });
+      addBtn($("ferBtns"), "Voltar ao início", "secondary", function () { go("home"); });
+    } });
+    window.scrollTo(0, 0);
+  }
+  function renderMapa() {
+    var c = $("content");
+    if (typeof MAPA === "undefined") { c.innerHTML = "<h1>🗺️ Mapa de ferramentas</h1><p>Mapa indisponível.</p>"; return; }
+    var m = MAPA, html = '<h1>🗺️ Mapa de ferramentas</h1>'
+      + '<p class="muted">Quando travar, volte aqui. Ninguém decora todos os comandos: o que importa é saber <b>que tipo de ferramenta</b> o seu passo pede.</p>';
+    html += metodoCard();
+    html += '<div class="card"><h3>Exemplo: ' + esc(m.metodo.exemplo.pedido) + "</h3><ol class=\"steps\">"
+      + m.metodo.exemplo.passos.map(function (p) { return "<li>" + esc(p) + "</li>"; }).join("") + "</ol>"
+      + "<pre><code>" + highlight(m.metodo.exemplo.codigo) + "</code></pre><p class=\"muted small\">" + esc(m.metodo.exemplo.obs) + "</p></div>";
+    html += "<h2>As ferramentas</h2>";
+    m.ferramentas.forEach(function (f) {
+      html += '<div class="card"><h3>' + esc(f.nome) + ' <span class="badge">' + esc(f.semana) + "</span></h3>"
+        + "<p><b>Pergunte:</b> " + esc(f.pergunta) + "</p><p>" + esc(f.quando) + "</p>"
+        + "<pre><code>" + highlight(f.codigo) + "</code></pre><p class=\"muted small\">" + esc(f.cuidado) + "</p></div>";
+    });
+    html += '<div class="card"><h2>' + esc(m.onde.titulo) + "</h2>"
+      + m.onde.texto.map(function (t) { return "<p>" + esc(t) + "</p>"; }).join("")
+      + "<pre><code>" + highlight(m.onde.codigo) + "</code></pre><p class=\"muted small\">" + esc(m.onde.obs) + "</p></div>";
+    html += '<div class="btnrow"><button class="btn" data-go="ferramenta">🧭 Treinar agora</button></div>';
+    c.innerHTML = html; bindGo(c); window.scrollTo(0, 0);
   }
 
   // ---- Desafio relâmpago: 60 segundos de perguntas rápidas ----

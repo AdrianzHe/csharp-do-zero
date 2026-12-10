@@ -1,5 +1,5 @@
 /* C# do Zero — service worker. Cacheia tudo na primeira visita para funcionar offline. */
-const CACHE = "csharp-do-zero-v3-treino";
+const CACHE = "csharp-do-zero-v4-ferramentas";
 const FILES = [
   "./",
   "./index.html",
@@ -7,6 +7,7 @@ const FILES = [
   "./app.js",
   "./data.js",
   "./practice.js",
+  "./pensar.js",
   "./manifest.json",
   "./icon.svg",
   "./icon-192.png",
